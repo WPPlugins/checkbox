@@ -3,7 +3,7 @@
  * Plugin Name: WooCommerce Checkbox Integration
  * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.6.0
+ * Version: 0.6.1
  * Tested up to: 5.8.1
  * Requires at least: 5.0
  * Requires PHP: 7.1
@@ -1056,8 +1056,7 @@ if( ! function_exists( 'mrkv_checkbox_custom_script' ) ) {
 					}
 				})
 			</script>
-		<?	
-		endif;
+	<?	endif;
 	}
 
 }
