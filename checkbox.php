@@ -3,7 +3,7 @@
  * Plugin Name: WooCommerce Checkbox Integration
  * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.6.1
+ * Version: 0.6.2
  * Tested up to: 5.8.1
  * Requires at least: 5.0
  * Requires PHP: 7.1
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-use Automattic\WooCommerce\Admin\Overrides\Order;
+define( 'CHECKBOX_VERSION', '0.6.2' );
 
 if ( ! function_exists( 'mrkv_checkbox_fs' ) ) {
 	/**
@@ -128,7 +128,6 @@ if ( ! function_exists( 'mrkv_checkbox_wc_add_order_meta_box_action' ) ) {
 
 add_action( 'woocommerce_order_action_create_bill_action', 'mrkv_checkbox_wc_process_order_meta_box_action' );
 if ( ! function_exists( 'mrkv_checkbox_wc_process_order_meta_box_action' ) ) {
-
 	/**
 	 * Process order metabox action
 	 *
@@ -1082,19 +1081,52 @@ if ( ! function_exists( 'mrkv_checkbox_styles_and_scripts' ) ) {
 // ------------------ACTIVATION AND DEACTIVATION HOOKS--------------------//
 // -----------------------------------------------------------------------//
 
+function mrkv_checkbox_send_request() {
+	if ( in_array('curl', get_loaded_extensions()) ) {
+		$data = [
+			'product' => 'checkbox',
+			'version' => CHECKBOX_VERSION,
+			'site'    => get_home_url()
+		];
+
+		$ch = curl_init('http://api.morkva.co.ua/' . http_build_query($data));
+
+		curl_setopt($ch, CURLOPT_HEADER, 0);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER,true);
+
+		curl_exec($ch);
+		if ( curl_error($ch) ) {
+			return;
+		}
+
+		curl_close($ch);
+	}
+}
+
+add_action( 'upgrader_process_complete', 'mrkv_checkbox_upgrade', 10, 2 );
+function mrkv_checkbox_upgrade( $upgrader_object, $options ) {
+    $current_plugin_path_name = plugin_basename( __FILE__ );
+ 
+    if ($options['action'] == 'update' && $options['type'] == 'plugin' ) {
+       foreach($options['plugins'] as $each_plugin) {
+          if ($each_plugin == $current_plugin_path_name) {
+			mrkv_checkbox_send_request();
+          }
+       }
+    }
+}
+
 register_activation_hook( __FILE__, 'mrkv_checkbox_activation_cb' );
 function mrkv_checkbox_activation_cb() {
-
 	if ( ! wp_next_scheduled( 'checkbox_close_shift' ) ) {
 		wp_schedule_event( strtotime( '23:57:00 Europe/Kiev' ), 'daily', 'checkbox_close_shift' );
 	}
 
+	mrkv_checkbox_send_request();
 }
-
 
 register_deactivation_hook( __FILE__, 'mrkv_checkbox_deactivation_cb' );
 function mrkv_checkbox_deactivation_cb() {
-
 	if ( get_option( 'ppo_connected' ) ) {
 		mrkv_checkbox_disconnect();
 	}
@@ -1102,5 +1134,4 @@ function mrkv_checkbox_deactivation_cb() {
 	if ( wp_next_scheduled( 'checkbox_close_shift' ) ) {
 		wp_clear_scheduled_hook( 'checkbox_close_shift' );
 	}
-
 }

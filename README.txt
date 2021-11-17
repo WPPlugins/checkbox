@@ -2,12 +2,12 @@
 Contributors: bandido, shtirliz
 Tags: woocommerce, Checkbox, РРО
 Requires at least: 5.0
-Tested up to: 5.8.1
-Stable tag: 0.6.1
+Tested up to: 5.8.2
+Stable tag: 0.6.2
 Requires PHP: 7.1
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-WooCommerce tested up to: 5.8.0
+WooCommerce tested up to: 5.9.0
 
 Плагін інтеграції WooCommerce з Checkbox.in.ua, сервісом програмної реєстрації розрахункових операцій (пРРО).
 
@@ -60,6 +60,10 @@ Privacy — https://checkbox.in.ua/policy
 3. Створення чека вручну на сторінці замовлення
 
 == Що нового? ==
+
+= 0.6.2 =
+* додали механізм моніторингу стабільності плагіна
+* налаштована сумісність з WooCommerce 5.9.0
 
 = 0.6.1 =
 * виправлено незначні баги
