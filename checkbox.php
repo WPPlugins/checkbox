@@ -3,7 +3,7 @@
  * Plugin Name: WooCommerce Checkbox Integration
  * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.7.0
+ * Version: 0.7.1
  * Tested up to: 5.8.2
  * Requires at least: 5.0
  * Requires PHP: 7.1
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CHECKBOX_VERSION', '0.7.0' );
+define( 'CHECKBOX_VERSION', '0.7.1' );
 
 if ( ! function_exists( 'mrkv_checkbox_fs' ) ) {
 	/**
@@ -365,6 +365,11 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 		} else {
 			$result['success'] = false;
 			$result['message'] = $receipt['message'];
+			if (isset($receipt['detail'])) {
+				if (property_exists($receipt['detail'][0], 'msg')) {
+					$result['message'] .= '.' . __( 'Деталі:', 'checkbox' ) . ' ' . $receipt['detail'][0]->msg;
+				}
+			}
 		}
 
 		return $result;
@@ -734,6 +739,10 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 				width: 350px
 			}
 
+			span.tooltip {
+				background-image: url('<?= plugin_dir_url( __FILE__ ) ?>assets/img/tooltip-icon.svg');
+			}
+
 			.table_storagesList {
 				width: 200px
 			}
@@ -840,7 +849,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 					</tr>
 
 					<tr valign="top">
-					<th class="label" scope="row"><?php esc_html_e('Код податку', 'checkbox'); ?> <span class="tooltip" aria-label="<?php echo esc_html('Код податку можна переглянути на порталі my.checkbox.in.ua, в розділі податкові ставки.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
+                        <th class="label" scope="row"><?php esc_html_e('Код податку', 'checkbox'); ?> <span class="tooltip" aria-label="<?php echo esc_html('Код податку можна переглянути на порталі my.checkbox.in.ua, в розділі податкові ставки.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
                         <td><input class="table_input" type="text" name="ppo_tax_code" value="<?php echo esc_html(get_option('ppo_tax_code')); ?>" /></td>
                     </tr>
 
@@ -990,87 +999,6 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 // ----------------------------ADDITIONAL---------------------------------//
 // -----------------------------------------------------------------------//
 
-/**
- * Custom plugin style and script
- */
-add_action( 'admin_head', 'mrkv_checkbox_custom_style' );
-if ( ! function_exists( 'mrkv_checkbox_custom_style' ) ) {
-
-	function mrkv_checkbox_custom_style() {
-	?>
-		<style>
-			#toplevel_page_ppo_settings .wp-menu-image img {
-				padding: 7px 0 0 0;
-			}
-			<?php
-				$screen = get_current_screen();
-				if( 'toplevel_page_checkbox_settings' === $screen->base ):
-			?>
-			table tr th.label {
-				display: flex;
-				align-items: center;
-			}
-			span.tooltip {
-				display: inline-block;
-				width: 15px;
-				height: 15px;
-				min-width: 15px;
-				background: url('<?= plugin_dir_url( __FILE__ ) ?>assets/img/tooltip-icon.svg') no-repeat center / cover;
-				margin: 0 10px;
-				cursor: pointer;
-			}
-			span.tooltip::after {
-				width: 300px;
-				white-space: normal !important;
-				height: auto;
-				-webkit-font-smoothing: subpixel-antialiased;
-			}
-			<?php
-				endif;
-			?>
-
-		</style>
-	<?}
-
-}
-
-add_action( 'admin_footer', 'mrkv_checkbox_custom_script' );
-if( ! function_exists( 'mrkv_checkbox_custom_script' ) ) {
-
-	function mrkv_checkbox_custom_script() {
-		$screen = get_current_screen();
-		if( 'toplevel_page_checkbox_settings' === $screen->base ):
-		?>
-			<script>
-				jQuery( function ($) {
-					$('input[name=ppo_autocreate]').on('change', function (e) {
-						if( $(this).is(":checked") ) {
-							$('.skip-receipt-creation').show()
-							$('tr.order-statuses').show()
-							$('tr.order-statuses select.chosen').chosen({
-								width: '300px',
-							})
-						} else {
-							$('tr.order-statuses').hide()
-							$('tr.order-statuses select.chosen').chosen('destroy')
-							$('tr.order-statuses select.chosen').val('')
-
-							$('.skip-receipt-creation').hide()
-							$('td.skip-receipt-creation input[type=radio]').val('')
-						}
-					})
-					if($('input[name=ppo_autocreate]').is(':checked')) {
-						$('tr.order-statuses select.chosen').chosen({
-							width: '300px',
-						})
-					}
-				})
-			</script>
-	<?	endif;
-	}
-
-}
-
 add_action( 'admin_enqueue_scripts', 'mrkv_checkbox_styles_and_scripts' );
 if ( ! function_exists( 'mrkv_checkbox_styles_and_scripts' ) ) {
 
@@ -1078,6 +1006,9 @@ if ( ! function_exists( 'mrkv_checkbox_styles_and_scripts' ) ) {
 		if ( 'toplevel_page_checkbox_settings' != $hook ) {
 			return;
 		}
+		// custom style and script
+		wp_enqueue_style( 'checkbox', plugin_dir_url( __FILE__ ) . 'assets/css/checkbox.css', array(), CHECKBOX_VERSION );
+		wp_enqueue_script( 'checkbox', plugin_dir_url( __FILE__ ) . 'assets/js/checkbox.js', array('jquery'), CHECKBOX_VERSION, true );
 		// microtip
 		wp_enqueue_style( 'checkbox-microtip', plugin_dir_url( __FILE__ ) . 'assets/css/microtip.min.css' );
 		// chosen

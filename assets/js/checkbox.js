@@ -1,6 +1,6 @@
 jQuery(function($) {
-    $('input[name=ppo_autocreate]').on('change', function(e) {
-        if ($(this).is(":checked")) {
+    $('input[name=ppo_autocreate]').on('change', function (e) {
+        if( $(this).is(":checked") ) {
             $('.skip-receipt-creation').show()
             $('tr.order-statuses').show()
             $('tr.order-statuses select.chosen').chosen({
@@ -15,7 +15,7 @@ jQuery(function($) {
             $('td.skip-receipt-creation input[type=radio]').val('')
         }
     })
-    if ($('input[name=ppo_autocreate]').is(':checked')) {
+    if($('input[name=ppo_autocreate]').is(':checked')) {
         $('tr.order-statuses select.chosen').chosen({
             width: '300px',
         })
