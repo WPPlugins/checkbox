@@ -3,11 +3,11 @@ Contributors: bandido, shtirliz
 Tags: woocommerce, Checkbox, РРО
 Requires at least: 5.0
 Tested up to: 5.8.2
-Stable tag: 0.7.1
+Stable tag: 0.8.0
 Requires PHP: 7.1
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-WooCommerce tested up to: 5.9.0
+WooCommerce tested up to: 6.0.0
 
 Плагін інтеграції WooCommerce з Checkbox.in.ua, сервісом програмної реєстрації розрахункових операцій (пРРО).
 
@@ -15,13 +15,15 @@ WooCommerce tested up to: 5.9.0
 
 Плагін дозволяє фіскалізувати виконані замовлення в WooCommerce за допомогою сервісу Checkbox. Після фіскалізації замовлення, чек відправляється на вказаний в замовлені e-mail покупця посередництвом сервісу Checkbox.
 
-Для роботи плагіна необхідно мати зареєстрований акаунт на сервісі Checkbox (https://checkbox.in.ua).
+Для роботи плагіна необхідно мати зареєстрований акаунт на сервісі [Checkbox](https://checkbox.in.ua).
 
 Ознайомитися з умовами використання і політикою конфіденційності Checkbox можна ознайомитися за посиланнями:
-Terms Of Service — https://docs.google.com/document/d/1TcnFPdHqc6yiel8vRjIvT3YOLOLnhN9-LIj80tQUOhU
-Privacy — https://checkbox.in.ua/policy
+[Terms Of Service](https://docs.google.com/document/d/1TcnFPdHqc6yiel8vRjIvT3YOLOLnhN9-LIj80tQUOhU)
+[Privacy](https://checkbox.in.ua/policy)
 
 == Інструкція ==
+
+https://youtu.be/ZbbcS9fx4cQ
 
 1. Встановіть і активуйте плагін.
 
@@ -60,6 +62,13 @@ Privacy — https://checkbox.in.ua/policy
 3. Створення чека вручну на сторінці замовлення
 
 == Що нового? ==
+
+= 0.8.0 =
+- розширили правила формування чеків (тепер статус замовлення індивідуальний для кожного способу оплати)
+- додали поле “Код податку”
+- додали поле “Службова інформація”, значення якого відображатиметься в нижній частині чеку
+- додали режим логування
+! ПРИ ОНОВЛЕННІ ДО ЦІЄЇ ВЕРСІЇ ПЕРЕЗБЕРЕЖІТЬ НАЛАШТУВАННЯ ПЛАГІНА І ПРОПИШІТЬ КОД ПОДАТКУ ТА СТАТУСИ ЗАМОВЛЕНЬ ВІДПОВІДНО ДО СПОСОБІВ ОПЛАТИ
 
 = 0.7.1 =
 * повідомлення з помилкою у разі не створення чеку зроблено більш інформативним

@@ -3,8 +3,8 @@
  * Plugin Name: WooCommerce Checkbox Integration
  * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.7.1
- * Tested up to: 5.8.2
+ * Version: 0.8.0
+ * Tested up to: 5.8.1
  * Requires at least: 5.0
  * Requires PHP: 7.1
  * Author: MORKVA
@@ -12,14 +12,14 @@
  * Text Domain: checkbox
  * Domain Path: /languages
  * WC requires at least: 3.9.0
- * WC tested up to: 5.9.0
+ * WC tested up to: 5.7.1
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CHECKBOX_VERSION', '0.7.1' );
+define( 'CHECKBOX_VERSION', '0.8.0' );
 
 if ( ! function_exists( 'mrkv_checkbox_fs' ) ) {
 	/**
@@ -63,10 +63,22 @@ if ( ! function_exists( 'mrkv_checkbox_fs' ) ) {
 	do_action( 'mrkv_checkbox_fs_loaded' );
 }
 
+require_once 'vendor/autoload.php';
+
 /**
  * INCLUDE CHECKBOX API LIBRARY
  */
-require_once 'api/class-mrkv-checkboxapi.php';
+require_once 'includes/class-api.php';
+
+/**
+ * INCLUDE SUPPORT
+ */
+require_once 'includes/class-support.php';
+
+/**
+ * INCLUDE KLOGGER
+ */
+require_once 'includes/class-klogger.php';
 
 // -----------------------------------------------------------------------//
 // --------------------------------SETUP----------------------------------//
@@ -84,14 +96,17 @@ if ( ! function_exists( 'mrkv_checkbox_register_mysettings' ) ) {
             'ppo_cashier_surname',
             'ppo_cashbox_key',
             'ppo_tax_code',
+			'ppo_receipt_footer',
             'ppo_autocreate',
             'ppo_autocreate_receipt_order_statuses',
+			'ppo_autocreate_payment_order_statuses',
             'ppo_payment_type',
             'ppo_connected',
             'ppo_autoopen_shift',
             'ppo_sign_method',
             'ppo_skip_receipt_creation',
-            'ppo_is_dev_mode'
+            'ppo_is_dev_mode',
+			'ppo_logger'
         );
         foreach ($options as $option) {
             register_setting('ppo-settings-group', $option);
@@ -158,11 +173,13 @@ if ( ! function_exists( 'mrkv_checkbox_wc_process_order_meta_box_action' ) ) {
 		}
 
 		$is_dev = boolval( get_option( 'ppo_is_dev_mode' ) );
-		$api = new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+		$logger = new Checkbox\KLoggerDecorator( boolval( get_option('ppo_logger') ) );
+		$api = new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 
 		/** Check if receipt is already created */
 		if ( ! empty( get_post_meta( $order->get_id(), 'receipt_id', true ) ) ) {
 			$order->add_order_note( __( 'Чек вже створено', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+			$logger->info( sprintf('Замовлення №%d. %s', $order->get_id(), __( 'Чек вже створено', 'checkbox' )) );
 			return;
 		}
 
@@ -175,6 +192,7 @@ if ( ! function_exists( 'mrkv_checkbox_wc_process_order_meta_box_action' ) ) {
 				sleep( 8 ); // wait for 8 sec while shift is opening
 			} else {
 				$order->add_order_note( __( 'Зміна не відкрита', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+				$logger->info( sprintf('Замовлення №%d. %s', $order->get_id(), __( 'Зміна не відкрита', 'checkbox' ) ) );
 				return;	
 			}
 		}
@@ -183,8 +201,13 @@ if ( ! function_exists( 'mrkv_checkbox_wc_process_order_meta_box_action' ) ) {
 
 		if ( $result['success'] ) {
 			$order->add_order_note( __( 'Чек створено', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+			
+			$logger->info( sprintf('Замовлення №%d. %s.', $order->get_id(), __( 'Чек створено', 'checkbox' )) );
 		} else {
 			$order->add_order_note( __( 'Виникла помилка під час створення чека', 'checkbox' ) . '.' . __( 'Повідомлення:', 'checkbox' ) . ' ' . $result['message'], $is_customer_note = 0, $added_by_user = false );
+		
+			$logger->error( sprintf('Замовлення №%d. %s.', $order->get_id(),__( 'Виникла помилка під час створення чека', 'checkbox' ) . '.' . __( 'Повідомлення:', 'checkbox' ) . ' ' . $result['message'], $order->get_id()) );
+			$logger->debug( __( 'Зміст помилки:', 'checkbox' ), $result );
 		}
 	}
 }
@@ -242,14 +265,20 @@ if ( ! function_exists( 'mrkv_checkbox_auto_create_receipt' ) ) {
 		}
 
 		$order = wc_get_order( $order_id );
+		$order_payment_id = $order->get_payment_method();
 
 		$order_statuses = (array) get_option('ppo_autocreate_receipt_order_statuses');
+		$payment_order_statuses = (array) get_option('ppo_autocreate_payment_order_statuses');
 
-		if ( in_array( $new_status, $order_statuses ) ) {
+		if ( empty($order_statuses) && empty($payment_order_statuses) ) {
+			return;
+		}
+
+		if ( in_array( $new_status, $order_statuses ) || in_array( $new_status, $payment_order_statuses[$order_payment_id] ) ) {
 
 			/** Check whether to create receipt or not */
 			$ppo_skip_receipt_creation = get_option( 'ppo_skip_receipt_creation' );
-			if ( 'yes' === $ppo_skip_receipt_creation[ $order->get_payment_method() ] ) {
+			if ( isset($ppo_skip_receipt_creation[ $order->get_payment_method() ]) && 'yes' === $ppo_skip_receipt_creation[ $order->get_payment_method() ] ) {
 				$order->add_order_note( __( 'Чек не створено згідно правила', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
 				return;
 			}
@@ -273,7 +302,8 @@ if ( ! function_exists( 'mrkv_checkbox_auto_create_receipt' ) ) {
 			if ( $login && $password && $cashbox_key ) {
 
 				$is_dev = boolval( get_option( 'ppo_is_dev_mode' ) );
-				$api = new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+				$logger = new Checkbox\KLoggerDecorator( boolval( get_option('ppo_logger') ) );
+				$api = new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 
 				$shift = $api->getCurrentCashierShift();
 
@@ -282,11 +312,18 @@ if ( ! function_exists( 'mrkv_checkbox_auto_create_receipt' ) ) {
 
 					if ( $result ) {
 						$order->add_order_note( __( 'Чек створено', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+
+						$logger->info( sprintf('Замовлення №%d. %s.', $order->get_id(), __( 'Чек створено', 'checkbox' )) );
 					} else {
 						$order->add_order_note( __( 'Помилка створення чеку', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+					
+						$logger->error( sprintf('Замовлення №%d. %s.', $order->get_id(), __( 'Виникла помилка під час створення чека', 'checkbox' ) . '.' . __( 'Повідомлення:', 'checkbox' ) . ' ' . $result['message'], $order->get_id()) );
+						$logger->debug( __( 'Зміст помилки:', 'checkbox' ), $result );
 					}
 				} else {
 					$order->add_order_note( __( 'Зміна не відкрита', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
+
+					$logger->error( sprintf('Замовлення №%d. %s.', $order->get_id(), __( 'Зміна не відкрита', 'checkbox' ), $order->get_id()) );
 				}
 			}
 		}
@@ -298,7 +335,7 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 	/**
 	 * Receipt creation
 	 *
-	 * @param MrkvCheckboxApi $api Checkbox API
+	 * @param Checkbox\API $api Checkbox API
 	 * @param WC_Order         $order Order
 	 */
 	function mrkv_checkbox_create_receipt( $api, $order ) {
@@ -354,8 +391,13 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 			'value' => ceil( $total_price ),
 		);
 
+		$footer = get_option( 'ppo_receipt_footer' );
+		if ($footer) {
+			$params['footer'] = Checkbox\Support::processReceiptFooter($order, $footer);
+		}
+
 		$result  = array();
-		$receipt = $api->create_receipt( $params );
+		$receipt = $api->createReceipt( $params );
 
 		/** Save order ID */
 		if ( isset( $receipt['id'] ) ) {
@@ -365,11 +407,6 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 		} else {
 			$result['success'] = false;
 			$result['message'] = $receipt['message'];
-			if (isset($receipt['detail'])) {
-				if (property_exists($receipt['detail'][0], 'msg')) {
-					$result['message'] .= '.' . __( 'Деталі:', 'checkbox' ) . ' ' . $receipt['detail'][0]->msg;
-				}
-			}
 		}
 
 		return $result;
@@ -408,7 +445,7 @@ if ( ! function_exists( 'mrkv_checkbox_status_widget_form' ) ) {
 
 		if ( $login && $password && $cashbox_key ) {
 			$is_dev = boolval( get_option( 'ppo_is_dev_mode' ) );
-			$api   = new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+			$api   = new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 			$shift = $api->getCurrentCashierShift();
 
 			if ( isset( $shift['status'] ) ) {
@@ -473,7 +510,7 @@ if ( ! function_exists( 'mrkv_checkbox_check_connection' ) ) {
 
 			if ( $shift_id ) {
 				$is_dev 		= boolval( get_option( 'ppo_is_dev_mode' ) );
-				$api            = new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+				$api            = new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 				$response       = $api->checkConnection( $shift_id );
 				$status         = $response['status'] ?? '';
 				$res['status']  = $status;
@@ -523,7 +560,8 @@ if ( ! function_exists( 'mrkv_checkbox_connect' ) ) {
 		if ( $login && $password && $cashbox_key ) {
 
 			$is_dev = boolval( get_option( 'ppo_is_dev_mode' ) );
-			$api 	= new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+			$logger = new Checkbox\KLoggerDecorator( boolval( get_option('ppo_logger') ) );
+			$api 	= new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 
 			$shift = $api->connect();
 
@@ -535,6 +573,8 @@ if ( ! function_exists( 'mrkv_checkbox_connect' ) ) {
 
 				update_option( 'ppo_connected', 1 );
 
+				$logger->info(__('Зміна успішно відкрита', 'checkbox'));
+
 				if ( wp_doing_ajax() ) {
 					wp_send_json_success( $res );
 				}
@@ -544,8 +584,12 @@ if ( ! function_exists( 'mrkv_checkbox_connect' ) ) {
 
 				if ( 'Not authenticated' === $shift['message'] ) {
 					$res['message'] = __( 'Невірний логін або пароль. Будь ласка, перевірте дані доступу до особистого кабінету касира на сервісі Checkbox.', 'checkbox' );
+					
+					$logger->error( __( 'Невірний логін або пароль. Будь ласка, перевірте дані доступу до особистого кабінету касира на сервісі Checkbox.', 'checkbox' ) );
 				} else {
 					$res['message'] = $shift['message'];
+
+					$logger->error( sprintf( '%s %s', __('Під час відкриття зміни виникла помилка. Повідомлення:', 'checkbox'), $shift['message'] ) );
 				}
 
 				if ( wp_doing_ajax() ) {
@@ -587,7 +631,8 @@ if ( ! function_exists( 'mrkv_checkbox_disconnect' ) ) {
 		if ( $login && $password && $cashbox_key ) {
 
 			$is_dev = boolval( get_option( 'ppo_is_dev_mode' ) );
-			$api 	= new MrkvCheckboxApi( $login, $password, $cashbox_key, $is_dev );
+			$logger = new Checkbox\KLoggerDecorator( boolval( get_option('ppo_logger') ) );
+			$api 	= new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
 
 			$shift = $api->disconnect();
 
@@ -599,6 +644,8 @@ if ( ! function_exists( 'mrkv_checkbox_disconnect' ) ) {
 
 				update_option( 'ppo_connected', 0 );
 
+				$logger->info(__('Зміна успішно закрита', 'checkbox'));
+
 				if ( wp_doing_ajax() ) {
 					wp_send_json_success( $res );
 				}
@@ -606,6 +653,8 @@ if ( ! function_exists( 'mrkv_checkbox_disconnect' ) ) {
 
 				$res['shift_id'] = '';
 				$res['message']  = $shift['message'];
+
+				$logger->error( sprintf( '%s %s', __('Під час закриття зміни виникла помилка. Повідомлення:', 'checkbox'), $shift['message'] ) );
 
 				if ( wp_doing_ajax() ) {
 					wp_send_json_error( $res );
@@ -739,6 +788,10 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 				width: 350px
 			}
 
+			.table_textarea {
+				width: 450px;
+			}
+
 			span.tooltip {
 				background-image: url('<?= plugin_dir_url( __FILE__ ) ?>assets/img/tooltip-icon.svg');
 			}
@@ -849,7 +902,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 					</tr>
 
 					<tr valign="top">
-                        <th class="label" scope="row"><?php esc_html_e('Код податку', 'checkbox'); ?> <span class="tooltip" aria-label="<?php echo esc_html('Код податку можна переглянути на порталі my.checkbox.in.ua, в розділі податкові ставки.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
+                        <th class="label" scope="row"><?php esc_html_e('Код податку', 'checkbox'); ?></th>
                         <td><input class="table_input" type="text" name="ppo_tax_code" value="<?php echo esc_html(get_option('ppo_tax_code')); ?>" /></td>
                     </tr>
 
@@ -889,8 +942,10 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 						</td>
 					</tr>
 
-					<tr class="order-statuses" valign="top" style="<?= ( 1 == get_option( 'ppo_autocreate' ) ) ? '' : 'display: none;'; ?>">
-						<th class="label" scope="row"><?php esc_html_e( "Статуси замовлення", 'checkbox' ); ?> <span class="tooltip" aria-label="<?php echo esc_html( 'Виберіть статуси замовлення, при зміні на які буде створюватися чек.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></th>
+					<tr class="order-statuses" valign="top" style="<?php echo ( 1 == get_option( 'ppo_autocreate' ) ) ? '' : 'display: none;'; ?>">
+						<th class="label" scope="row">
+							<?php esc_html_e( "Статуси замовлення", 'checkbox' ); ?> <span style="color: red;">(<?php esc_html_e( "застаріле", 'checkbox' ); ?>)</span> 
+							<span class="tooltip" aria-label="<?php echo esc_html( 'Виберіть статуси замовлення, при зміні на які буде створюватися чек.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></th>
 						<td>
 							<? 
 								$all_order_statuses = wc_get_order_statuses(); 
@@ -901,7 +956,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 								if ( ! empty( $all_order_statuses ) ) : 
 									foreach ( $all_order_statuses as $k => $v ) : $k = str_replace( 'wc-', '', $k );
 								?>
-									<option value="<?= $k; ?>" <?= ( in_array( $k, $autocreate_receipt_statuses ) ) ? 'selected' : ''; ?>><?= $v; ?></option>
+									<option value="<?php echo $k; ?>" <?php echo ( in_array( $k, $autocreate_receipt_statuses ) ) ? 'selected' : ''; ?>><?php echo $v; ?></option>
 								<?
 									endforeach;
 								else:
@@ -920,7 +975,9 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                             $enabled_gateways = array_filter(WC()->payment_gateways->payment_gateways(), function ($gateway) {
                                 return 'yes' === $gateway->enabled;
                             });
-
+							
+							$ppo_autocreate = get_option('ppo_autocreate');
+							$ppo_autocreate_payment_order_statuses = get_option('ppo_autocreate_payment_order_statuses');
                             $ppo_payment_type          = get_option('ppo_payment_type');
                             $ppo_skip_receipt_creation = get_option('ppo_skip_receipt_creation');
                             ?>
@@ -930,8 +987,9 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                                         <tr>
                                             <th><?php esc_html_e('Спосіб оплати', 'checkbox'); ?></th>
                                             <th><?php esc_html_e('Тип', 'checkbox'); ?></th>
-                                            <th class="skip-receipt-creation" style="<?= (1 !== (int) get_option('ppo_autocreate')) ? 'display:none;' : ''; ?>"><?php esc_html_e('Пропускати створення чека?', 'checkbox'); ?></th>
-                                        </tr>
+                                            <th class="skip-receipt-creation" style="<?php echo (1 !== (int) $ppo_autocreate) ? 'display:none;' : ''; ?>"><?php esc_html_e('Пропускати створення чека?', 'checkbox'); ?></th>
+											<th class="select-order-statuses" style="<?php echo (1 !== (int) $ppo_autocreate) ? 'display:none;' : ''; ?>"><? esc_html_e('Статуси замовлення', 'checkbox'); ?></th>
+										</tr>
                                     </thead>
                                     <tbody>
                                         <?php
@@ -956,7 +1014,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                                                     ?> value="cashless">
                                                     <label for="ppo_payment_type_cashless[<?php echo esc_html($gateway->id); ?>]">CASHLESS</label>
                                                 </td>
-                                                <td class="skip-receipt-creation" style="<?= (1 !== (int) get_option('ppo_autocreate')) ? 'display:none;' : ''; ?>">
+                                                <td class="skip-receipt-creation" style="<?php echo (1 !== (int) $ppo_autocreate) ? 'display:none;' : ''; ?>">
                                                     <input type="radio" name="ppo_skip_receipt_creation[<?php echo esc_html($gateway->id); ?>]" id="ppo_skip_receipt_creation_yes[<?php echo esc_html($gateway->id); ?>]" value="yes" <?php
                                                     if (isset($ppo_skip_receipt_creation[$gateway->id])) {
                                                         checked($ppo_skip_receipt_creation[$gateway->id], 'yes');
@@ -971,6 +1029,21 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                                                     ?>>
                                                     <label for="ppo_skip_receipt_creation_no[<?php echo esc_html($gateway->id); ?>]"><?php esc_html_e('Ні', 'checkbox'); ?></label>
                                                 </td>
+												<td class="select-order-statuses" style="<?php echo (1 !== (int) $ppo_autocreate) ? 'display:none;' : ''; ?>">
+													<select class="chosen order-statuses" name="ppo_autocreate_payment_order_statuses[<?php echo esc_html($gateway->id); ?>][]" data-placeholder="<? _e('Виберіть статуси замовлення', 'checkbox') ?>" multiple>
+														<?php
+														if ( ! empty( $all_order_statuses ) ) : 
+															foreach ( $all_order_statuses as $k => $v ) : $k = str_replace( 'wc-', '', $k );
+														?>
+															<option value="<?php echo $k; ?>" <?php echo ( isset($ppo_autocreate_payment_order_statuses[$gateway->id]) && in_array( $k, $ppo_autocreate_payment_order_statuses[$gateway->id] ) ) ? 'selected' : ''; ?>><?php echo $v; ?></option>
+														<?php
+															endforeach;
+														else:
+															printf('<option value="">%s</option>', __('None'));
+														endif;
+														?>
+													</select>	
+												</td>
                                             </tr>
                                             <?php
                                         endforeach;
@@ -982,8 +1055,22 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                     </tr>
 
 					<tr valign="top">
+						<th class="label" scope="row"><?php esc_html_e( "Службова інформація", 'checkbox' ); ?> <span class="tooltip" aria-label="<?php echo esc_html( 'Значення данного поля буде відображатися в нижній частині електронного чеку.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
+						<td>
+							<textarea class="table_textarea" type="text" name="ppo_receipt_footer"/><?php echo get_option( 'ppo_receipt_footer' ); ?></textarea>
+							<br>
+							<span style="color: grey;">Доступні шорткоди: [website_title], [order_id], [order_created_date], [order_paid_date].</span>
+						</td>
+					</tr>
+
+					<tr valign="top">
 						<th class="label" scope="row"><?php esc_html_e( "Тестовий режим", 'checkbox' ); ?> <span class="tooltip" aria-label="<?php echo esc_html( 'При ввімкненому тестовому режимі, всі запити будуть спрямовані до тестового сервера Checkbox — dev-api.checkbox.in.ua. Для підключення ви повинні ввести "Логін", "Пароль" і "Ліцензійний ключ ВКА" від тестового акаунта. Тестовий акаунт надається за проханням адміністрацією Checkbox.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
 						<td><input class="table_input" type="checkbox" name="ppo_is_dev_mode" value="1" <?php checked( get_option( 'ppo_is_dev_mode' ), 1 ); ?> /></td>
+					</tr>
+
+					<tr valign="top">
+						<th class="label" scope="row"><?php esc_html_e( "Ввімкнути логування", 'checkbox' ); ?> <span class="tooltip" aria-label="<?php echo esc_html( 'Використовуйте лише для логування помилок.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
+						<td><input class="table_input" type="checkbox" name="ppo_logger" value="1" <?php checked( get_option( 'ppo_logger' ), 1 ); ?> /></td>
 					</tr>
 				</table>
 
@@ -1008,7 +1095,7 @@ if ( ! function_exists( 'mrkv_checkbox_styles_and_scripts' ) ) {
 		}
 		// custom style and script
 		wp_enqueue_style( 'checkbox', plugin_dir_url( __FILE__ ) . 'assets/css/checkbox.css', array(), CHECKBOX_VERSION );
-		wp_enqueue_script( 'checkbox', plugin_dir_url( __FILE__ ) . 'assets/js/checkbox.js', array('jquery'), CHECKBOX_VERSION, true );
+		wp_enqueue_script( 'checkbox', plugin_dir_url( __FILE__ ) . 'assets/js/checkbox.js', array('jquery'), CHECKBOX_VERSION, true );		
 		// microtip
 		wp_enqueue_style( 'checkbox-microtip', plugin_dir_url( __FILE__ ) . 'assets/css/microtip.min.css' );
 		// chosen
