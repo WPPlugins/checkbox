@@ -14,18 +14,36 @@ class Support
     public static function processReceiptFooter(\WC_Order $order, string $message): string
     {
         if (stripos($message, '[order_id]')) {
-            $message = str_replace('[order_id]', $order->get_id(), $message);
+            $order_id = $order->id;
+            if (!empty($order_id)) {
+                $message = str_replace('[order_id]', $order_id, $message);
+            } else {
+                $message = str_replace('[order_id]', '', $message);
+            }
         }
         if (stripos($message, '[website_title]')) {
-            $message = str_replace('[website_title]', get_bloginfo('name'), $message);
+            $website_title = get_bloginfo('name');
+            if (!empty($website_title)) {
+                $message = str_replace('[website_title]', get_bloginfo('name'), $message);
+            } else {
+                $message = str_replace('[website_title]', '', $message);
+            }
         }
         if (stripos($message, '[order_created_date]')) {
             $created_date = new \DateTime($order->get_date_created());
-            $message = str_replace('[order_created_date]', $created_date->format('d-m-Y H:i:s'), $message);
+            if (!empty($created_date)) {
+                $message = str_replace('[order_created_date]', $created_date->format('d-m-Y H:i:s'), $message);
+            } else {
+                $message = str_replace('[order_created_date]', '', $message);
+            }
         }
         if (stripos($message, '[order_paid_date]')) {
             $paid_date = new \DateTime($order->get_date_paid());
-            $message = str_replace('[order_paid_date]', $paid_date->format('d-m-Y H:i:s'), $message);
+            if (!empty($paid_date)) {
+                $message = str_replace('[order_paid_date]', $paid_date->format('d-m-Y H:i:s'), $message);
+            } else {
+                $message = str_replace('[order_paid_date]', '', $message);
+            }
         }
 
         return $message;

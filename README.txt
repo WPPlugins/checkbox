@@ -3,7 +3,7 @@ Contributors: bandido, shtirliz
 Tags: woocommerce, Checkbox, РРО
 Requires at least: 5.0
 Tested up to: 5.8.2
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 Requires PHP: 7.1
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -62,6 +62,11 @@ https://youtu.be/ZbbcS9fx4cQ
 3. Створення чека вручну на сторінці замовлення
 
 == Що нового? ==
+
+= 0.8.1 =
+- до замовлення додано кастомне поле receipt_url, в яке буде записуватися лінк на чек після його створення
+- вдосконалено обробку помилок і виключень
+- виправлено незначні баги
 
 = 0.8.0 =
 - розширили правила формування чеків (тепер статус замовлення індивідуальний для кожного способу оплати)

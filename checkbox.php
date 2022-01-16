@@ -3,8 +3,8 @@
  * Plugin Name: WooCommerce Checkbox Integration
  * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.8.0
- * Tested up to: 5.8.1
+ * Version: 0.8.1
+ * Tested up to: 5.8.2
  * Requires at least: 5.0
  * Requires PHP: 7.1
  * Author: MORKVA
@@ -12,14 +12,14 @@
  * Text Domain: checkbox
  * Domain Path: /languages
  * WC requires at least: 3.9.0
- * WC tested up to: 5.7.1
+ * WC tested up to: 6.0.0
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CHECKBOX_VERSION', '0.8.0' );
+define( 'CHECKBOX_VERSION', '0.8.1' );
 
 if ( ! function_exists( 'mrkv_checkbox_fs' ) ) {
 	/**
@@ -190,6 +190,10 @@ if ( ! function_exists( 'mrkv_checkbox_wc_process_order_meta_box_action' ) ) {
 			if ( 1 === (int) get_option( 'ppo_autoopen_shift' ) ) {
 				mrkv_checkbox_connect();
 				sleep( 8 ); // wait for 8 sec while shift is opening
+
+				if ( 0 === (int) get_option( 'ppo_connected' ) ) {
+					mrkv_checkbox_connect();
+				}
 			} else {
 				$order->add_order_note( __( 'Зміна не відкрита', 'checkbox' ), $is_customer_note = 0, $added_by_user = false );
 				$logger->info( sprintf('Замовлення №%d. %s', $order->get_id(), __( 'Зміна не відкрита', 'checkbox' ) ) );
@@ -293,6 +297,10 @@ if ( ! function_exists( 'mrkv_checkbox_auto_create_receipt' ) ) {
 			if ( 1 === (int) get_option( 'ppo_autoopen_shift' ) && 0 === (int) get_option( 'ppo_connected' ) ) {
 				mrkv_checkbox_connect();
 				sleep( 8 ); // wait for 8 sec while shift is opening
+
+				if ( 0 === (int) get_option( 'ppo_connected' ) ) {
+					mrkv_checkbox_connect();
+				}
 			}
 
 			$login       = get_option( 'ppo_login' );
@@ -385,7 +393,11 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 		$params['goods']        = $goods;
 		$params['cashier_name'] = $cashier_name;
 		$params['departament']  = $departament;
-		$params['delivery']     = array( 'email' => $email );
+
+		if (!empty($email)) {
+			$params['delivery'] = array( 'email' => $email );
+		}
+
 		$params['payments'][]   = array(
 			'type'  => $payment_type,
 			'value' => ceil( $total_price ),
@@ -399,10 +411,18 @@ if ( ! function_exists( 'mrkv_checkbox_create_receipt' ) ) {
 		$result  = array();
 		$receipt = $api->createReceipt( $params );
 
+		if (isset($receipt['error'])) {
+			$result['success'] = false;
+			$result['message'] = sprintf('%s: %d.%s: %s.', __('Код помилки', 'checkbox'), $receipt['error']['code'], __('Повідомлення:', 'checkbox'), $receipt['error']['message']);
+
+			return $result;
+		}
+
 		/** Save order ID */
 		if ( isset( $receipt['id'] ) ) {
 			/** Save receipt ID in meta */
 			update_post_meta( $order->get_id(), 'receipt_id', sanitize_text_field( $receipt['id'] ) );
+			update_post_meta( $order->get_id(), 'receipt_url', sprintf('https://check.checkbox.ua/%s', $receipt['id']) );
 			$result['success'] = true;
 		} else {
 			$result['success'] = false;
@@ -511,7 +531,7 @@ if ( ! function_exists( 'mrkv_checkbox_check_connection' ) ) {
 			if ( $shift_id ) {
 				$is_dev 		= boolval( get_option( 'ppo_is_dev_mode' ) );
 				$api            = new Checkbox\API( $login, $password, $cashbox_key, $is_dev );
-				$response       = $api->checkConnection( $shift_id );
+				$response       = $api->checkConnection( (int) $shift_id );
 				$status         = $response['status'] ?? '';
 				$res['status']  = $status;
 				$res['message'] = '';
@@ -832,7 +852,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 				text-align: left;
 				text-overflow: ellipsis;
 				white-space: nowrap;
-				  overflow: hidden;
+				overflow: hidden;
 				width: 100%;
 			}
 
@@ -865,7 +885,6 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 				}
 			}
 		</style>
-
 		<div class="wrap">
 			<h2><?php echo get_admin_page_title(); ?></h2>
 
@@ -877,12 +896,12 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 				<table class="form-table">
 
 					<tr valign="top">
-						<th class="label" scope="row"><?php esc_html_e( 'Логін', 'checkbox' ); ?></th>
+						<th class="label" scope="row"><?php esc_html_e( 'Логін касира', 'checkbox' ); ?></th>
 						<td><input class="table_input" type="text" name="ppo_login" value="<?php echo esc_html( get_option( 'ppo_login' ) ); ?>" /></td>
 					</tr>
 
 					<tr valign="top">
-						<th class="label" scope="row"><?php esc_html_e( 'Пароль', 'checkbox' ); ?></th>
+						<th class="label" scope="row"><?php esc_html_e( 'Особистий пароль касира', 'checkbox' ); ?></th>
 						<td><input class="table_input" type="password" name="ppo_password" value="<?php echo esc_html( get_option( 'ppo_password' ) ); ?>" /></td>
 					</tr>
 
@@ -994,7 +1013,7 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
                                     <tbody>
                                         <?php
                                         foreach ($enabled_gateways as $gateway) :
-                                            ?>
+                                        ?>
                                             <tr>
                                                 <td class="gateway-title" title="<?php echo esc_html($gateway->title); ?>">
                                                     <p><?php echo esc_html($gateway->title); ?></p>
@@ -1064,7 +1083,8 @@ if ( ! function_exists( 'mrkv_checkbox_show_plugin_admin_page' ) ) {
 					</tr>
 
 					<tr valign="top">
-						<th class="label" scope="row"><?php esc_html_e( "Тестовий режим", 'checkbox' ); ?> <span class="tooltip" aria-label="<?php echo esc_html( 'При ввімкненому тестовому режимі, всі запити будуть спрямовані до тестового сервера Checkbox — dev-api.checkbox.in.ua. Для підключення ви повинні ввести "Логін", "Пароль" і "Ліцензійний ключ ВКА" від тестового акаунта. Тестовий акаунт надається за проханням адміністрацією Checkbox.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
+						<th class="label" scope="row"><?php esc_html_e( "Тестовий режим", 'checkbox' ); ?> <span style="color: red;">(<?php esc_html_e( "застаріле", 'checkbox' ); ?>)</span> 
+						<span class="tooltip" aria-label="<?php echo esc_html( 'При ввімкненому тестовому режимі, всі запити будуть спрямовані до тестового сервера Checkbox — dev-api.checkbox.in.ua. Для підключення ви повинні ввести "Логін", "Пароль" і "Ліцензійний ключ ВКА" від тестового акаунта. Тестовий акаунт надається за проханням адміністрацією Checkbox.', 'checkbox' ); ?>" data-microtip-position="right" role="tooltip"></span></th>
 						<td><input class="table_input" type="checkbox" name="ppo_is_dev_mode" value="1" <?php checked( get_option( 'ppo_is_dev_mode' ), 1 ); ?> /></td>
 					</tr>
 

@@ -4,7 +4,6 @@ namespace Checkbox;
 
 class API
 {
-
     private $login;
 
     private $password;
@@ -15,7 +14,15 @@ class API
 
     private $access_token = '';
 
-    public function __construct($login, $password, $cashbox_key, $is_dev)
+    /**
+     * Class constructor
+     *
+     * @param string $login
+     * @param string $password
+     * @param string $cashbox_key
+     * @param boolean $is_dev
+     */
+    public function __construct(string $login, string $password, string $cashbox_key, bool $is_dev)
     {
         $this->login       = $login;
         $this->password    = $password;
@@ -24,7 +31,12 @@ class API
         $this->getBearToken();
     }
 
-    public function getBearToken()
+    /**
+     * Get Bearer Token
+     *
+     * @return void
+     */
+    public function getBearToken(): void
     {
         $params             = array(
             'login'    => $this->login,
@@ -35,67 +47,112 @@ class API
         $this->access_token = $response['access_token'];
     }
 
-    public function connect()
+    /**
+     * Open cashier shift
+     *
+     * @return array|null
+     */
+    public function connect(): ?array
     {
-            $cashbox_key  = $this->cashbox_key;
+        $cashbox_key  = $this->cashbox_key;
         $header_params = array(
             'cashbox_key'   => $cashbox_key,
             'X-Client-Name' => 'Morkva',
         );
-        $response      = $this->makePostRequest('/api/v1/shifts', array(), $header_params);
+        $response      = $this->makePostRequest('/api/v1/shifts', [], $header_params);
         return $response;
     }
 
-    public function disconnect()
+    /**
+     * Close cashier shift
+     *
+     * @return array|null
+     */
+    public function disconnect(): ?array
     {
         $header_params = array( 'X-Client-Name' => 'Morkva' );
-        $response      = $this->makePostRequest('/api/v1/shifts/close', array(), $header_params);
+        $response      = $this->makePostRequest('/api/v1/shifts/close', [], $header_params);
         return $response;
     }
 
-    public function getShifts()
+    /**
+     * Get all cashier shifts
+     *
+     * @return array|null
+     */
+    public function getShifts(): ?array
     {
         $header_params = array( 'X-Client-Name' => 'Morkva' );
         $url           = '/api/v1/shifts';
-        $response      = $this->makeGetRequest($url, array(), $header_params);
+        $response      = $this->makeGetRequest($url, [], $header_params);
         return $response;
     }
 
-    public function getCurrentCashierShift()
+    /**
+     * Get current cashier shifts
+     *
+     * @return array|null
+     */
+    public function getCurrentCashierShift(): ?array
     {
         $header_params = array( 'X-Client-Name' => 'Morkva' );
         $url           = '/api/v1/cashier/shift';
-        $response      = $this->makeGetRequest($url, array(), $header_params);
+        $response      = $this->makeGetRequest($url, [], $header_params);
         return $response;
     }
 
-    public function getCurrentCashboxInfo()
+    /**
+     * Get current cashbox info
+     *
+     * @return array|null
+     */
+    public function getCurrentCashboxInfo(): ?array
     {
         $url           = '/api/v1/cash-registers/info';
         $header_params = array(
             'X-Client-Name' => 'Morkva',
             'cashbox_key'   => $this->cashbox_key,
         );
-        $response      = $this->makeGetRequest($url, array(), $header_params);
+        $response      = $this->makeGetRequest($url, [], $header_params);
         return $response;
     }
 
-    public function checkConnection($shift_id)
+    /**
+     * Check a status of cashier shift by ID
+     *
+     * @param int $shift_id
+     * @return void
+     */
+    public function checkConnection(int $shift_id): ?array
     {
         $header_params = array( 'X-Client-Name' => 'Morkva' );
         $url           = '/api/v1/shifts/' . $shift_id;
-        $response      = $this->makeGetRequest($url, array(), $header_params);
+        $response      = $this->makeGetRequest($url, [], $header_params);
         return $response;
     }
 
-    public function createReceipt($params)
+    /**
+     * Create receipt
+     *
+     * @param array $params parameters required for receipt creation
+     * @return void
+     */
+    public function createReceipt(array $params): ?array
     {
         $header_params = array( 'X-Client-Name' => 'Morkva' );
         $response       = $this->makePostRequest('/api/v1/receipts/sell', $params, $header_params);
         return $response;
     }
 
-    private function makePostRequest($route, $params = array(), $header_params = array())
+    /**
+     * Make POST request
+     *
+     * @param string $route
+     * @param array $params
+     * @param array $header_params
+     * @return void
+     */
+    private function makePostRequest(string $route, array $params = [], array $header_params = []): ?array
     {
         $url_host = $this->is_dev ? 'https://dev-api.checkbox.in.ua' : 'https://api.checkbox.in.ua';
         $url      = $url_host . $route;
@@ -128,10 +185,27 @@ class API
             )
         );
 
-        return isset($response['body']) ? (array) json_decode($response['body']) : '';
+        if (is_wp_error($response)) {
+            return [
+                'error' => [
+                    'code' => $response->get_error_code(),
+                    'message' => $response->get_error_message()
+                ]
+            ];
+        }
+
+        return isset($response['body']) ? (array) json_decode($response['body']) : null;
     }
 
-    private function makeGetRequest($route, $params = array(), $header_params = array())
+    /**
+     * Make GET request
+     *
+     * @param string $route
+     * @param array $params
+     * @param array $header_params
+     * @return array|null
+     */
+    private function makeGetRequest(string $route, array $params = [], array $header_params = []): ?array
     {
         $url_host = $this->is_dev ? 'https://dev-api.checkbox.in.ua' : 'https://api.checkbox.in.ua';
         $url      = $url_host . $route;
@@ -169,6 +243,15 @@ class API
             )
         );
 
-        return isset($response['body']) ? (array) json_decode($response['body']) : '';
+        if (is_wp_error($response)) {
+            return [
+                'error' => [
+                    'code' => $response->get_error_code(),
+                    'message' => $response->get_error_message()
+                ]
+            ];
+        }
+
+        return isset($response['body']) ? (array) json_decode($response['body']) : null;
     }
 }
