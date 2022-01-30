@@ -2,12 +2,12 @@
 Contributors: bandido, shtirliz
 Tags: woocommerce, Checkbox, РРО
 Requires at least: 5.0
-Tested up to: 5.8.2
-Stable tag: 0.8.1
+Tested up to: 5.8.3
+Stable tag: 0.8.2
 Requires PHP: 7.1
 License: GPLv2
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-WooCommerce tested up to: 6.0.0
+WooCommerce tested up to: 6.1.0
 
 Плагін інтеграції WooCommerce з Checkbox.in.ua, сервісом програмної реєстрації розрахункових операцій (пРРО).
 
@@ -62,6 +62,11 @@ https://youtu.be/ZbbcS9fx4cQ
 3. Створення чека вручну на сторінці замовлення
 
 == Що нового? ==
+
+= 0.8.2 =
+- додано крон-завдання на відкриття зміни о 00:01 (Київ) за умови, якщо функція "автоматичне відкриття зміни" активна
+- додано можливість друкування чеку по лінку в таблиці замовлення і в блоці повідомлень на сторінці редагування замовлення
+- виправлено незначні баги
 
 = 0.8.1 =
 - до замовлення додано кастомне поле receipt_url, в яке буде записуватися лінк на чек після його створення

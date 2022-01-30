@@ -121,7 +121,7 @@ class API
      * Check a status of cashier shift by ID
      *
      * @param int $shift_id
-     * @return void
+     * @return array|null
      */
     public function checkConnection(int $shift_id): ?array
     {
@@ -135,7 +135,7 @@ class API
      * Create receipt
      *
      * @param array $params parameters required for receipt creation
-     * @return void
+     * @return array|null
      */
     public function createReceipt(array $params): ?array
     {
@@ -150,7 +150,7 @@ class API
      * @param string $route
      * @param array $params
      * @param array $header_params
-     * @return void
+     * @return array|null If successful returns a response, if an error appeared while doing request returns error, 
      */
     private function makePostRequest(string $route, array $params = [], array $header_params = []): ?array
     {

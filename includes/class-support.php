@@ -24,7 +24,7 @@ class Support
         if (stripos($message, '[website_title]')) {
             $website_title = get_bloginfo('name');
             if (!empty($website_title)) {
-                $message = str_replace('[website_title]', get_bloginfo('name'), $message);
+                $message = str_replace('[website_title]', $website_title, $message);
             } else {
                 $message = str_replace('[website_title]', '', $message);
             }
