@@ -2,68 +2,26 @@
 
 /**
  * Plugin Name: WooCommerce Checkbox Integration
- * Plugin URI: https://morkva.co.ua/shop-2/checkbox-woocommerce?utm_source=checkbox-plugin
+ * Plugin URI: https://morkva.co.ua/shop/checkbox-woocommerce?utm_source=checkbox-plugin
  * Description: Інтеграція WooCommerce з пРРО Checkbox
- * Version: 0.8.3
- * Tested up to: 5.8.3
- * Requires at least: 5.0
+ * Version: 0.8.5
+ * Tested up to: 6.0
+ * Requires at least: 5.2
  * Requires PHP: 7.1
  * Author: MORKVA
  * Author URI: https://morkva.co.ua
  * Text Domain: checkbox
  * Domain Path: /languages
- * WC requires at least: 3.9.0
- * WC tested up to: 6.1.0
+ * WC requires at least: 5.4.0
+ * WC tested up to: 6.7.0
  */
 
 if (! defined('ABSPATH')) {
     exit;
 }
 
-define('CHECKBOX_VERSION', '0.8.3');
-
-if (! function_exists('mrkv_checkbox_fs')) {
-    /**
-     * Create a helper function for easy SDK access.
-     */
-    function mrkv_checkbox_fs()
-    {
-        global $mrkv_checkbox_fs;
-
-        if (! isset($mrkv_checkbox_fs)) {
-            /**
-             *  Include Freemius SDK.
-             */
-            require_once dirname(__FILE__) . '/freemius/start.php';
-
-            $mrkv_checkbox_fs = fs_dynamic_init(
-                array(
-                    'id'             => '7363',
-                    'slug'           => 'checkbox',
-                    'type'           => 'plugin',
-                    'public_key'     => 'pk_427357af1906f728486bdb1f5f4a3',
-                    'is_premium'     => false,
-                    'has_addons'     => false,
-                    'has_paid_plans' => false,
-                    'menu'           => array(
-                        'slug'       => 'checkbox_settings',
-                        'first-path' => 'admin.php?page=checkbox_settings',
-                        'account'    => false,
-                        'contact'    => false,
-                        'support'    => false,
-                    ),
-                )
-            );
-        }
-
-        return $mrkv_checkbox_fs;
-    }
-
-    // Init Freemius.
-    mrkv_checkbox_fs();
-    // Signal that SDK was initiated.
-    do_action('mrkv_checkbox_fs_loaded');
-}
+define('CHECKBOX_VERSION', '0.8.5');
+define('CHECKBOX_LICENSE', 'free');
 
 require_once 'vendor/autoload.php';
 
@@ -978,7 +936,7 @@ if (! function_exists('mrkv_checkbox_show_plugin_admin_page')) {
 
                     <tr class="order-statuses" valign="top" style="<?php echo ( 1 == get_option('ppo_autocreate') ) ? '' : 'display: none;'; ?>">
                         <th class="label" scope="row">
-                            <?php esc_html_e("Статуси замовлення", 'checkbox'); ?> <span style="color: red;">(<?php esc_html_e("застаріле", 'checkbox'); ?>)</span> 
+                            <?php esc_html_e("Статуси замовлення", 'checkbox'); ?> <span style="color: red;">(<?php esc_html_e("застаріле", 'checkbox'); ?>)</span>
                             <span class="tooltip" aria-label="<?php echo esc_html('Виберіть статуси замовлення, при зміні на які буде створюватися чек.', 'checkbox'); ?>" data-microtip-position="right" role="tooltip"></th>
                         <td>
                             <?php
@@ -1004,12 +962,12 @@ if (! function_exists('mrkv_checkbox_show_plugin_admin_page')) {
                                     printf('<option value="">%s</option>', __('None'));
                                 endif;
                                 ?>
-                            </select>   
+                            </select>
                         </td>
                     </tr>
 
                     <tr valign="top">
-                        <th class="label" scope="row"><?php esc_html_e('Правила автоматичного формування чеків', 'checkbox'); ?> <span class="tooltip" aria-label="<?php echo esc_html('Визначення типу для кожного способу оплати необхідне для створення чека.', 'checkbox'); ?>" data-microtip-position="right" role="tooltip"></sp>
+                        <th class="label" scope="row"><?php esc_html_e('Правила автоматичного формування чеків', 'checkbox'); ?> <span class="tooltip" aria-label="<?php echo esc_html('Визначення типу для кожного способу оплати необхідне для створення чека.', 'checkbox'); ?>" data-microtip-position="right" role="tooltip"></span>
                         </th>
                         <td>
                             <?php
@@ -1084,7 +1042,7 @@ if (! function_exists('mrkv_checkbox_show_plugin_admin_page')) {
                                                             printf('<option value="">%s</option>', __('None'));
                                                         endif;
                                                         ?>
-                                                    </select>   
+                                                    </select>
                                                 </td>
                                             </tr>
                                             <?php
@@ -1106,13 +1064,13 @@ if (! function_exists('mrkv_checkbox_show_plugin_admin_page')) {
                     </tr>
 
                     <tr valign="top">
-                        <th class="label" scope="row"><?php esc_html_e("Тестовий режим", 'checkbox'); ?> <span style="color: red;">(<?php esc_html_e("застаріле", 'checkbox'); ?>)</span> 
+                        <th class="label" scope="row"><?php esc_html_e("Тестовий режим", 'checkbox'); ?> <span style="color: red;">(<?php esc_html_e("застаріле", 'checkbox'); ?>)</span>
                         <span class="tooltip" aria-label="<?php echo esc_html('При ввімкненому тестовому режимі, всі запити будуть спрямовані до тестового сервера Checkbox — dev-api.checkbox.in.ua. Для підключення ви повинні ввести "Логін", "Пароль" і "Ліцензійний ключ ВКА" від тестового акаунта. Тестовий акаунт надається за проханням адміністрацією Checkbox.', 'checkbox'); ?>" data-microtip-position="right" role="tooltip"></span></th>
                         <td>
                             <input class="table_input" type="checkbox" name="ppo_is_dev_mode" value="1" <?php checked(get_option('ppo_is_dev_mode'), 1); ?> />
                             <br>
                             <span style="color: grey;">Тестовий режим не використовується, якщо ключ каси починається на "test".</span>
-                        </td>                    
+                        </td>
                     </tr>
 
                     <tr valign="top">
@@ -1126,7 +1084,6 @@ if (! function_exists('mrkv_checkbox_show_plugin_admin_page')) {
             </form>
         </div>
         <?php
-
         if (empty(get_option('ppo_autoopen_shift'))) {
             if (wp_next_scheduled('checkbox_open_shift')) {
                 wp_clear_scheduled_hook('checkbox_open_shift');
@@ -1163,28 +1120,49 @@ if (! function_exists('mrkv_checkbox_styles_and_scripts')) {
 // ------------------ACTIVATION AND DEACTIVATION HOOKS--------------------//
 // -----------------------------------------------------------------------//
 
-function mrkv_checkbox_send_request()
+function mrkv_checkbox_send_request(string $status)
 {
-    if (in_array('curl', get_loaded_extensions())) {
-        $data = [
-            'product' => 'checkbox',
-            'version' => CHECKBOX_VERSION,
-            'site'    => get_home_url()
-        ];
+    $ip       = !empty($_SERVER['SERVER_ADDR']) ? $_SERVER['SERVER_ADDR'] : $_SERVER['REMOTE_ADDR'];
+    $home_url = parse_url(home_url());
 
-        $ch = curl_init('http://api.morkva.co.ua/' . http_build_query($data));
+    $data = [
+        'ip'      => $ip,
+        'domain'  => $home_url['host'],
+        'product' => 'checkbox',
+        'version' => CHECKBOX_VERSION,
+        'license' => CHECKBOX_LICENSE,
+        'info'    => get_option('ppo_cashbox_key'),
+        'status'  => $status
+    ];
+    
+    $url = 'https://api2.morkva.co.ua/api/customers/register';
 
-        curl_setopt($ch, CURLOPT_HEADER, 0);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-        curl_exec($ch);
-        if (curl_error($ch)) {
-            return;
-        }
-
-        curl_close($ch);
+    $response = wp_remote_post( $url, array(
+        'method'      => 'POST',
+        'timeout'     => 45,
+        'redirection' => 5,
+        'blocking'    => true,
+        'headers'     => array(
+            'Accept' => 'application/json'
+        ),
+        'body'        => $data,
+        'cookies'     => array()
+    ));
+        
+    if ( is_wp_error( $response ) ) {
+        $error_message = $response->get_error_message();
+        
+        $logger = new Checkbox\KLoggerDecorator(boolval(get_option('ppo_logger')));
+        $logger->error( "Something went wrong: $error_message", 1 );
     }
 }
+
+// send request when plugin's settings are being saved
+add_filter('pre_update_option_ppo_cashbox_key', function ( $value, $old_value, $option ) {
+    mrkv_checkbox_send_request( 'updated' );
+
+    return $value;
+}, 10, 3);
 
 add_action('upgrader_process_complete', 'mrkv_checkbox_upgrade', 10, 2);
 function mrkv_checkbox_upgrade($upgrader_object, $options)
@@ -1194,7 +1172,7 @@ function mrkv_checkbox_upgrade($upgrader_object, $options)
     if ($options['action'] == 'update' && $options['type'] == 'plugin') {
         foreach ($options['plugins'] as $each_plugin) {
             if ($each_plugin == $current_plugin_path_name) {
-                mrkv_checkbox_send_request();
+                mrkv_checkbox_send_request( 'updated' );
             }
         }
     }
@@ -1211,7 +1189,7 @@ function mrkv_checkbox_activation_cb()
         wp_schedule_event(strtotime('00:01:00 Europe/Kiev'), 'daily', 'checkbox_open_shift');
     }
 
-    mrkv_checkbox_send_request();
+    mrkv_checkbox_send_request( 'activated' );
 }
 
 register_deactivation_hook(__FILE__, 'mrkv_checkbox_deactivation_cb');
@@ -1228,4 +1206,6 @@ function mrkv_checkbox_deactivation_cb()
     if (wp_next_scheduled('checkbox_open_shift')) {
         wp_clear_scheduled_hook('checkbox_open_shift');
     }
+
+    mrkv_checkbox_send_request( 'deactivated' );
 }
